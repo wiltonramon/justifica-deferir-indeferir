@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ELO 22 | Deferir e indeferir justificativa
 // @namespace    https://cad-elo22.tse.jus.br/
-// @version      1.3.0
+// @version      1.3.1
 // @description  Abre o modal de deferimento ou indeferimento da justificativa e preenche o fundamento e a data da decisão. Deixa o foco no "Sim", mas nunca o aciona. Opcionalmente, volta à listagem depois de salvar.
 // @author       Ramon Machado
 // @license      MIT
@@ -47,7 +47,7 @@
             situacaoFinal: 'DEFERIDA',
             seletorBotao: 'button[aria-label="Deferir justificativa"]',
             textoModal: /deseja\s+deferir\s+a\s+solicita/i,
-            fundamento: 'Os elementos apresentados são suficientes para justificar a ausência. Defiro o requerimento de justificativa.'
+            fundamento: 'DEFIRO o requerimento de justificativa de ausência às eleições, tendo em vista que os elementos apresentados são suficientes para justificar o não comparecimento à votação.'
         },
         indeferir: {
             nome: 'indeferir',
@@ -55,7 +55,7 @@
             situacaoFinal: 'INDEFERIDA',
             seletorBotao: 'button[aria-label="Indeferir justificativa"]',
             textoModal: /deseja\s+indeferir\s+a\s+solicita/i,
-            fundamento: 'INDEFIRO o requerimento de justificativa. Os elementos apresentados não comprovam o motivo alegado para o não comparecimento à votação.'
+            fundamento: 'INDEFIRO o requerimento de justificativa de ausência às eleições, uma vez que os elementos apresentados, por si só, não demonstram impedimento ao comparecimento à votação nem à apresentação da justificativa no dia do pleito, a qual poderia ter sido realizada presencialmente em qualquer local de votação ou por meio do aplicativo e-Título.'
         }
     };
 
@@ -388,7 +388,8 @@
         data.type = 'date';
         const deferir = document.createElement('textarea');
         const indeferir = document.createElement('textarea');
-        deferir.rows = indeferir.rows = 4;
+        deferir.rows = 4;
+        indeferir.rows = 7;
 
         const mostrarValores = (valores) => {
             data.value = valores.dataDecisao;

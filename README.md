@@ -28,11 +28,11 @@ Os textos padrão são:
 
 **Deferimento**
 
-> Os elementos apresentados são suficientes para justificar a ausência. Defiro o requerimento de justificativa.
+> DEFIRO o requerimento de justificativa de ausência às eleições, tendo em vista que os elementos apresentados são suficientes para justificar o não comparecimento à votação.
 
 **Indeferimento**
 
-> INDEFIRO o requerimento de justificativa. Os elementos apresentados não comprovam o motivo alegado para o não comparecimento à votação.
+> INDEFIRO o requerimento de justificativa de ausência às eleições, uma vez que os elementos apresentados, por si só, não demonstram impedimento ao comparecimento à votação nem à apresentação da justificativa no dia do pleito, a qual poderia ter sido realizada presencialmente em qualquer local de votação ou por meio do aplicativo e-Título.
 
 A configuração fica no `localStorage` do navegador e é mantida nas atualizações do script. Ela não acompanha você em outro navegador ou computador, e volta ao padrão se os dados do site do ELO forem apagados. Por isso, confira sempre a data no modal.
 
