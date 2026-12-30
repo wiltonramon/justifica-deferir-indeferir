@@ -76,4 +76,4 @@ Permissões e armazenamento usados:
 
 ## Autor e licença
 
-Ramon Machado. Distribuído sob a [licença MIT](LICENSE).
+Ramon Machado. Distribuído sob a [licença MIT](https://github.com/wiltonramon/justifica-deferir-indeferir/blob/main/LICENSE).
