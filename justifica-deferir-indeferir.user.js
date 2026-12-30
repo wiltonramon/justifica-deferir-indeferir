@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ELO 22 | Deferir e indeferir justificativa
 // @namespace    https://cad-elo22.tse.jus.br/
-// @version      1.2.0
+// @version      1.2.1
 // @description  Abre o modal de deferimento ou indeferimento da justificativa e preenche o fundamento e a data da decisão. Deixa o foco no "Sim", mas nunca o aciona. Opcionalmente, volta à listagem depois de salvar.
 // @author       Ramon Machado
 // @license      MIT
@@ -350,13 +350,15 @@
     }
 
     GM_addStyle(`
-        /* Fica acima do botão flutuante "Receber justificativa". */
+        /* Mesma largura, altura e alinhamento do botão flutuante
+           "Receber justificativa", que fica logo abaixo. */
         #${ID_PAINEL} {
-            position: fixed; right: 35px; bottom: 90px; z-index: 9999;
+            position: fixed; right: 20px; bottom: 86px; z-index: 9999; width: 181px;
             display: flex; flex-direction: column; gap: 8px;
         }
+        #${ID_PAINEL} button, #${ID_PAINEL} label { box-sizing: border-box; width: 100%; height: 43px; white-space: nowrap; }
         #${ID_PAINEL} button {
-            padding: 11px 16px; border: 1px solid; border-radius: 5px;
+            padding: 0 8px; border: 1px solid; border-radius: 5px;
             font: 600 13px Roboto, Arial, sans-serif; color: #fff; cursor: pointer;
             box-shadow: 0 2px 6px rgba(0, 0, 0, .3);
         }
@@ -365,7 +367,7 @@
         #${ID_PAINEL} button:hover:not(:disabled) { filter: brightness(1.15); }
         #${ID_PAINEL} button:disabled { background: #d5d5d5; border-color: #bbb; color: #666; cursor: not-allowed; }
         #${ID_PAINEL} label {
-            display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 12px;
+            display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 0 8px;
             border: 1px solid #bbb; border-radius: 5px; background: #fff; color: #222;
             font: 600 13px Roboto, Arial, sans-serif; cursor: pointer;
             box-shadow: 0 2px 6px rgba(0, 0, 0, .3);
