@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ELO 22 | Deferir e indeferir justificativa
 // @namespace    https://cad-elo22.tse.jus.br/
-// @version      1.2.1
+// @version      1.3.0
 // @description  Abre o modal de deferimento ou indeferimento da justificativa e preenche o fundamento e a data da decisão. Deixa o foco no "Sim", mas nunca o aciona. Opcionalmente, volta à listagem depois de salvar.
 // @author       Ramon Machado
 // @license      MIT
@@ -21,7 +21,8 @@
     // =====================================================================
 
     const CONFIG = {
-        // Data da decisão no formato AAAA-MM-DD (exigido pelo campo de data).
+        // Data padrão da decisão (AAAA-MM-DD). A data e os textos podem ser
+        // trocados no menu "Configurar", sem mexer no código.
         dataDecisao: '2026-11-18',
 
         // O script só atua na tela de uma justificativa específica.
@@ -38,8 +39,10 @@
         duracaoAviso: 6000          // duração do aviso na tela (ms)
     };
 
+    // Os fundamentos abaixo são os textos padrão.
     const DECISOES = {
         deferir: {
+            nome: 'deferir',
             rotulo: '✔ Deferir justificativa',
             situacaoFinal: 'DEFERIDA',
             seletorBotao: 'button[aria-label="Deferir justificativa"]',
@@ -47,6 +50,7 @@
             fundamento: 'Os elementos apresentados são suficientes para justificar a ausência. Defiro o requerimento de justificativa.'
         },
         indeferir: {
+            nome: 'indeferir',
             rotulo: '✖ Indeferir justificativa',
             situacaoFinal: 'INDEFERIDA',
             seletorBotao: 'button[aria-label="Indeferir justificativa"]',
@@ -59,6 +63,7 @@
     const SELETOR_DATA = 'input[formcontrolname="dataDecisao"]';
     const SELETOR_VOLTAR = 'button[aria-label^="Voltar a listagem"]';
     const CHAVE_VOLTAR = 'voltarAposSalvar';
+    const CHAVE_CONFIGURACAO = 'elo-decisao-configuracao'; // localStorage
     const ID_PAINEL = 'elo-decisao-painel';
     const ID_AVISO = 'elo-decisao-aviso';
     const CLASSE_FOCO = 'elo-decisao-foco';
@@ -110,6 +115,38 @@
         campo.dispatchEvent(new Event('input', { bubbles: true }));
         campo.dispatchEvent(new Event('change', { bubbles: true }));
         campo.dispatchEvent(new Event('blur'));
+    }
+
+    // =====================================================================
+    // DATA E TEXTOS CONFIGURÁVEIS (localStorage)
+    // =====================================================================
+
+    const obterConfiguracaoPadrao = () => ({
+        dataDecisao: CONFIG.dataDecisao,
+        deferir: DECISOES.deferir.fundamento,
+        indeferir: DECISOES.indeferir.fundamento
+    });
+
+    // Aceita só datas que existem no calendário, no formato AAAA-MM-DD.
+    function dataEhValida(texto) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) return false;
+        const data = new Date(`${texto}T00:00:00Z`);
+        return !Number.isNaN(data.getTime()) && data.toISOString().startsWith(texto);
+    }
+
+    // Campo ausente ou inválido volta para o valor padrão.
+    function obterConfiguracao() {
+        const configuracao = obterConfiguracaoPadrao();
+        try {
+            const salva = JSON.parse(localStorage.getItem(CHAVE_CONFIGURACAO)) || {};
+            if (dataEhValida(salva.dataDecisao)) configuracao.dataDecisao = salva.dataDecisao;
+            for (const nome of Object.keys(DECISOES)) {
+                if (typeof salva[nome] === 'string' && salva[nome].trim()) configuracao[nome] = salva[nome];
+            }
+        } catch (erro) {
+            console.warn('[ELO decisão] Configuração ilegível; usando os valores padrão.', erro);
+        }
+        return configuracao;
     }
 
     // =====================================================================
@@ -217,14 +254,16 @@
             }
 
             const modal = await esperarModal(decisao, telaInicial);
-            preencherCampo(modal.fundamento, decisao.fundamento);
-            preencherCampo(modal.data, CONFIG.dataDecisao);
+            const configuracao = obterConfiguracao();
+            const fundamento = configuracao[decisao.nome];
+            preencherCampo(modal.fundamento, fundamento);
+            preencherCampo(modal.data, configuracao.dataDecisao);
 
             // Confere se o ELO manteve os valores.
             await aguardar(CONFIG.esperaConferencia);
             if (!modal.fundamento.isConnected
-                || modal.fundamento.value !== decisao.fundamento
-                || modal.data.value !== CONFIG.dataDecisao) {
+                || modal.fundamento.value !== fundamento
+                || modal.data.value !== configuracao.dataDecisao) {
                 throw new Error('O ELO não manteve os valores preenchidos. Confira os campos.');
             }
 
@@ -310,6 +349,7 @@
     function criarPainel() {
         const painel = document.createElement('div');
         painel.id = ID_PAINEL;
+        painel.append(...criarMenuConfiguracao());
         for (const [nome, decisao] of Object.entries(DECISOES)) {
             const botao = document.createElement('button');
             botao.type = 'button';
@@ -321,6 +361,97 @@
         painel.appendChild(criarOpcaoVoltar());
         document.body.appendChild(painel);
         return painel;
+    }
+
+    function criarCampo(rotulo, campo) {
+        const grupo = document.createElement('label');
+        grupo.append(rotulo, campo);
+        return grupo;
+    }
+
+    function criarBotaoDoMenu(texto, aoClicar) {
+        const botao = document.createElement('button');
+        botao.type = 'button';
+        botao.textContent = texto;
+        botao.addEventListener('click', aoClicar);
+        return botao;
+    }
+
+    // Menu recolhível com a data e os textos. Fica acima dos botões, para
+    // que eles não mudem de lugar ao abrir. Devolve [menu, botão "Configurar"].
+    function criarMenuConfiguracao() {
+        const menu = document.createElement('div');
+        menu.id = 'elo-decisao-menu';
+        menu.hidden = true;
+
+        const data = document.createElement('input');
+        data.type = 'date';
+        const deferir = document.createElement('textarea');
+        const indeferir = document.createElement('textarea');
+        deferir.rows = indeferir.rows = 4;
+
+        const mostrarValores = (valores) => {
+            data.value = valores.dataDecisao;
+            deferir.value = valores.deferir;
+            indeferir.value = valores.indeferir;
+        };
+
+        const alternar = criarBotaoDoMenu('', () => definirAberto(menu.hidden));
+        alternar.dataset.menu = 'alternar';
+        alternar.setAttribute('aria-controls', menu.id);
+
+        // Ao abrir, mostra sempre o que está salvo; ao recolher sem salvar, descarta.
+        function definirAberto(aberto) {
+            if (aberto) mostrarValores(obterConfiguracao());
+            menu.hidden = !aberto;
+            alternar.textContent = aberto ? '▾ Recolher' : '⚙ Configurar';
+            alternar.setAttribute('aria-expanded', String(aberto));
+        }
+
+        const salvar = criarBotaoDoMenu('Salvar', () => {
+            if (!dataEhValida(data.value)) {
+                mostrarAviso('Informe uma data de decisão válida.', 'erro');
+                data.focus();
+                return;
+            }
+            const vazio = [deferir, indeferir].find((campo) => !campo.value.trim());
+            if (vazio) {
+                mostrarAviso('O texto da decisão não pode ficar vazio.', 'erro');
+                vazio.focus();
+                return;
+            }
+            try {
+                localStorage.setItem(CHAVE_CONFIGURACAO, JSON.stringify({
+                    dataDecisao: data.value,
+                    deferir: deferir.value.trim(),
+                    indeferir: indeferir.value.trim()
+                }));
+            } catch (erro) {
+                console.warn('[ELO decisão]', erro);
+                mostrarAviso('O navegador não permitiu salvar a configuração.', 'erro');
+                return;
+            }
+            definirAberto(false);
+            mostrarAviso('Configuração salva neste navegador.', 'sucesso');
+        });
+        salvar.dataset.menu = 'salvar';
+
+        // Só preenche os campos; a troca vale depois de "Salvar".
+        const restaurar = criarBotaoDoMenu('Restaurar padrão', () => {
+            mostrarValores(obterConfiguracaoPadrao());
+            mostrarAviso('Valores padrão carregados. Clique em "Salvar" para aplicar.', 'sucesso');
+        });
+
+        const acoes = document.createElement('div');
+        acoes.append(restaurar, salvar);
+        menu.append(
+            criarCampo('Data da decisão', data),
+            criarCampo('Texto para deferir', deferir),
+            criarCampo('Texto para indeferir', indeferir),
+            acoes
+        );
+        definirAberto(false);
+        return [menu, alternar];
     }
 
     function criarOpcaoVoltar() {
@@ -342,7 +473,7 @@
             return;
         }
         if (!painel) painel = criarPainel();
-        for (const botao of painel.querySelectorAll('button')) {
+        for (const botao of painel.querySelectorAll('button[data-decisao]')) {
             const original = localizarBotaoDaPagina(DECISOES[botao.dataset.decisao]);
             const bloqueado = emExecucao || !original || original.disabled;
             if (botao.disabled !== bloqueado) botao.disabled = bloqueado;
@@ -353,11 +484,11 @@
         /* Mesma largura, altura e alinhamento do botão flutuante
            "Receber justificativa", que fica logo abaixo. */
         #${ID_PAINEL} {
-            position: fixed; right: 20px; bottom: 86px; z-index: 9999; width: 181px;
-            display: flex; flex-direction: column; gap: 8px;
+            position: fixed; right: 20px; bottom: 86px; z-index: 9999;
+            display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
         }
-        #${ID_PAINEL} button, #${ID_PAINEL} label { box-sizing: border-box; width: 100%; height: 43px; white-space: nowrap; }
-        #${ID_PAINEL} button {
+        #${ID_PAINEL} > button, #${ID_PAINEL} > label { box-sizing: border-box; width: 181px; height: 43px; white-space: nowrap; }
+        #${ID_PAINEL} > button {
             padding: 0 8px; border: 1px solid; border-radius: 5px;
             font: 600 13px Roboto, Arial, sans-serif; color: #fff; cursor: pointer;
             box-shadow: 0 2px 6px rgba(0, 0, 0, .3);
@@ -366,13 +497,35 @@
         #${ID_PAINEL} button[data-decisao="indeferir"] { background: #b3261e; border-color: #8c1d18; }
         #${ID_PAINEL} button:hover:not(:disabled) { filter: brightness(1.15); }
         #${ID_PAINEL} button:disabled { background: #d5d5d5; border-color: #bbb; color: #666; cursor: not-allowed; }
-        #${ID_PAINEL} label {
+        #${ID_PAINEL} > label {
             display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 0 8px;
             border: 1px solid #bbb; border-radius: 5px; background: #fff; color: #222;
             font: 600 13px Roboto, Arial, sans-serif; cursor: pointer;
             box-shadow: 0 2px 6px rgba(0, 0, 0, .3);
         }
-        #${ID_PAINEL} input { width: 16px; height: 16px; margin: 0; accent-color: #00796b; cursor: pointer; }
+        #${ID_PAINEL} > label input { width: 16px; height: 16px; margin: 0; accent-color: #00796b; cursor: pointer; }
+        #${ID_PAINEL} > button[data-menu] { background: #455a64; border-color: #2f3e45; }
+        #elo-decisao-menu {
+            box-sizing: border-box; width: 380px; max-width: calc(100vw - 40px); align-self: flex-end;
+            max-height: calc(100vh - 320px); overflow-y: auto; padding: 14px;
+            border: 1px solid #bbb; border-radius: 5px; background: #fff; color: #222;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, .35); font: 13px Roboto, Arial, sans-serif;
+        }
+        #elo-decisao-menu[hidden] { display: none; }
+        #elo-decisao-menu label { display: block; margin: 0 0 12px; font-weight: 600; }
+        #elo-decisao-menu input, #elo-decisao-menu textarea {
+            box-sizing: border-box; display: block; width: 100%; margin-top: 4px; padding: 7px 8px;
+            border: 1px solid #888; border-radius: 4px; background: #fff; color: #222;
+            font: 13px/1.4 Roboto, Arial, sans-serif; resize: vertical;
+        }
+        #elo-decisao-menu input { width: 160px; }
+        #elo-decisao-menu > div { display: flex; justify-content: flex-end; gap: 8px; }
+        #elo-decisao-menu button {
+            padding: 9px 14px; border: 1px solid #888; border-radius: 4px; background: #fff; color: #222;
+            font: 600 13px Roboto, Arial, sans-serif; cursor: pointer;
+        }
+        #elo-decisao-menu button[data-menu="salvar"] { background: #00796b; border-color: #00594f; color: #fff; }
+        #elo-decisao-menu button:hover { filter: brightness(.93); }
         .${CLASSE_FOCO}:focus { outline: 3px solid #ff8c00 !important; outline-offset: 2px; }
         #${ID_AVISO} {
             position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 10000;

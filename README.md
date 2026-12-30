@@ -10,18 +10,21 @@ Userscript para servidores da Justiça Eleitoral que analisam requerimentos de j
 - Abre o modal correspondente do ELO.
 - Preenche os campos **Fundamento** e **Data da decisão**.
 - Confere se o ELO manteve os valores e mostra um aviso com o resultado.
+- Permite configurar a data e os textos em um menu recolhível, sem editar o código.
 - Coloca o foco no botão **Sim**, destacado em laranja, para você confirmar com a tecla **Enter**.
 - Volta à listagem de justificativas do eleitor depois que você salva a decisão (opcional).
 
-## Antes de usar: ajuste a data e os textos
+## Antes de usar: configure a data e os textos
 
-A data da decisão é **fixa** no código e vem como **18/11/2026**. Altere-a para a data da decisão da sua zona eleitoral, no início do script, no formato `AAAA-MM-DD`:
+O script vem com a data **18/11/2026**. Troque-a pela data da decisão da sua zona eleitoral antes do primeiro uso:
 
-```js
-dataDecisao: '2026-11-18',
-```
+1. Na tela de uma justificativa, clique em **Configurar**, acima dos botões.
+2. Altere a data e, se quiser, os textos para deferir e indeferir.
+3. Clique em **Salvar**.
 
-Os fundamentos ficam logo abaixo, em `DECISOES`, no campo `fundamento` de cada decisão. Os textos que vêm no script são:
+O botão **Restaurar padrão** recoloca os valores originais nos campos. A troca só vale depois de **Salvar**. Recolher o menu sem salvar descarta as alterações.
+
+Os textos padrão são:
 
 **Deferimento**
 
@@ -31,7 +34,7 @@ Os fundamentos ficam logo abaixo, em `DECISOES`, no campo `fundamento` de cada d
 
 > INDEFIRO o requerimento de justificativa. Os elementos apresentados não comprovam o motivo alegado para o não comparecimento à votação.
 
-Atualizações do script podem substituir as suas alterações. Confira a data e os textos depois de cada atualização.
+A configuração fica no `localStorage` do navegador e é mantida nas atualizações do script. Ela não acompanha você em outro navegador ou computador, e volta ao padrão se os dados do site do ELO forem apagados. Por isso, confira sempre a data no modal.
 
 ## Como usar
 
@@ -58,9 +61,10 @@ Com a opção ligada, depois que você confirma no **Sim**, o script espera o EL
 
 O script funciona apenas no navegador. Ele não coleta, não armazena e não envia dados de eleitores, e não faz requisições a outros sites.
 
-Permissões usadas:
+Permissões e armazenamento usados:
 
 - `GM_addStyle`: aparência dos botões e dos avisos.
+- `localStorage` do site do ELO: guardar a data e os textos configurados.
 - `GM_getValue` e `GM_setValue`: guardar, no próprio navegador, se a opção **Voltar após salvar** está ligada.
 
 ## Observações
